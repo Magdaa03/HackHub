@@ -43,6 +43,31 @@ public class HackathonController {
         return HackathonResponse.from(hackathonService.trovaPerId(hackathonId));
     }
 
+    @GetMapping("/{hackathonId}/team-partecipanti")
+    public List<TeamPartecipanteResponse> visualizzaTeamPartecipanti(
+            @PathVariable String hackathonId,
+            @AuthenticationPrincipal UserDetails utenteAutenticato) {
+        return hackathonService
+                .trovaTeamPartecipanti(
+                        hackathonId, utenteAutenticato.getUsername())
+                .stream()
+                .map(team -> new TeamPartecipanteResponse(
+                        team.getId(), team.getNome()))
+                .toList();
+    }
+
+    @PutMapping("/{hackathonId}/vincitore")
+    public HackathonResponse proclamaVincitore(
+            @PathVariable String hackathonId,
+            @Valid @RequestBody ProclamaVincitoreRequest request,
+            @AuthenticationPrincipal UserDetails utenteAutenticato) {
+        return HackathonResponse.from(
+                hackathonService.proclamaVincitore(
+                        hackathonId,
+                        request.teamId(),
+                        utenteAutenticato.getUsername()));
+    }
+
     @GetMapping("/{hackathonId}/giudici-disponibili")
     public List<GiudiceResponse> visualizzaGiudiciDisponibili(
         @PathVariable String hackathonId,
@@ -77,7 +102,8 @@ public class HackathonController {
             String luogo,
             double premio,
             int maxTeamSize,
-            String stato) {
+            String stato,
+            String teamVincitoreId) {
 
         private static HackathonResponse from(Hackathon hackathon) {
             return new HackathonResponse(
@@ -90,7 +116,9 @@ public class HackathonController {
                     hackathon.getLuogo(),
                     hackathon.getPremio(),
                     hackathon.getMaxTeamSize(),
-                    hackathon.getStato().getTipo().name());
+                    hackathon.getStato().getTipo().name(),
+                    hackathon.getTeamVincitore() == null
+                            ? null : hackathon.getTeamVincitore().getId());
         }
 
     }
@@ -153,6 +181,10 @@ public class HackathonController {
     }
 
     public record AssegnaGiudiceRequest(@NotBlank String giudiceId) { }
+
+    public record ProclamaVincitoreRequest(@NotBlank String teamId) { }
+
+    public record TeamPartecipanteResponse(String id, String nome) { }
 
     public record GiudiceResponse(String id, String nome, String email) { }
 

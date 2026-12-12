@@ -12,8 +12,10 @@ import java.util.List;
 import unicam.hackHub.entities.staff.Mentore;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
+import jakarta.persistence.ManyToOne;
 import unicam.hackHub.entities.staff.Giudice;
 import unicam.hackHub.entities.staff.Organizzatore;
+import unicam.hackHub.entities.team.Team;
 
 import jakarta.persistence.Version;
 import jakarta.persistence.Entity;
@@ -62,6 +64,10 @@ public class Hackathon {
     @jakarta.persistence.ManyToOne(optional = false)
     @JoinColumn(name = "organizzatore_id", nullable = false)
     private Organizzatore organizzatore;
+
+    @ManyToOne(optional = true)
+    @JoinColumn(name = "team_vincitore_id")
+    private Team teamVincitore;
 
     /* JPA salva l'enum; il comportamento dello State viene ricostruito quando si legge l'entità. */
     @Enumerated(EnumType.STRING)
@@ -135,6 +141,18 @@ public class Hackathon {
 
     public Organizzatore getOrganizzatore() {
         return organizzatore;
+    }
+
+    public Team getTeamVincitore() {
+        return teamVincitore;
+    }
+
+    public void proclamaVincitore(Team team) {
+        if (teamVincitore != null) {
+            throw new IllegalStateException("Il vincitore è già stato proclamato.");
+        }
+        this.teamVincitore = Objects.requireNonNull(
+                team, "Il team vincitore è obbligatorio.");
     }
 
     public void assegnaOrganizzatore(Organizzatore organizzatore) {
