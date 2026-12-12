@@ -19,6 +19,11 @@ import unicam.hackHub.entities.staff.Mentore;
 import unicam.hackHub.entities.staff.Organizzatore;
 import unicam.hackHub.repositories.ProfiloStaffRepository;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 public class HackathonService {
@@ -106,6 +111,168 @@ public class HackathonService {
     }
 
     @Transactional
+    public EsitoAggiuntaMentori aggiungiMentori(
+        String idHackathon,
+        String emailOrganizzatore,
+        List<String> emailMentori) {
+
+        if (emailMentori == null || emailMentori.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                                                 "Inserire almeno un indirizzo email.");
+        }
+
+        Hackathon hackathon = hackathonRepository
+                              .findById(idHackathon)
+                              .orElseThrow(() -> new ResponseStatusException
+                              (HttpStatus.NOT_FOUND, "Hackathon non trovato."));
+ 
+        if (hackathon.getOrganizzatore() == null || 
+           !hackathon.getOrganizzatore()
+                     .getEmail()
+                     .equalsIgnoreCase(emailOrganizzatore)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                         "Solo l'organizzatore di questo hackathon può aggiungere mentori.");
+        }
+
+       StatoHackathon stato = hackathon.getStato().getTipo();
+       if (stato != StatoHackathon.IN_ISCRIZIONE && 
+           stato != StatoHackathon.IN_CORSO) {
+                throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Non è possibile aggiungere mentori in questo stato dell'hackathon.");
+        }
+
+       Set<String> emailUniche = new LinkedHashSet<>();
+       for (String email : emailMentori) {
+           emailUniche.add(email.trim().toLowerCase(Locale.ROOT));
+        }
+
+       Map<String, Mentore> mentoriDaAggiungere = new LinkedHashMap<>();
+       List<String> emailGiaAssegnate = new ArrayList<>();
+
+       for (String email : emailUniche) {
+           ProfiloStaff profilo = profiloStaffRepository
+                .findByUtente_EmailIgnoreCase(email)
+                .orElseThrow(() -> new ResponseStatusException( HttpStatus.NOT_FOUND,
+                                      "Account non trovato: " + email));
+
+               if (!(profilo instanceof Mentore mentore)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "L'account non è associato a un profilo mentore: " + email);
+            }
+
+            if (mentore.getHackathon() != null
+                    && mentore.getHackathon().getId().equals(hackathon.getId())) {
+                emailGiaAssegnate.add(email);
+                continue;
+            }
+
+            if (mentore.getHackathon() != null) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Il mentore è già assegnato a un altro hackathon: " + email);
+            }
+
+            mentoriDaAggiungere.put(email, mentore);
+        }
+
+        if (!emailGiaAssegnate.isEmpty()) {
+        return new EsitoAggiuntaMentori(
+                true,
+                List.copyOf(emailGiaAssegnate),
+                List.copyOf(mentoriDaAggiungere.keySet()),
+                List.of());
+        }
+
+       for (Mentore mentore : mentoriDaAggiungere.values()) {
+        hackathon.aggiungiMentore(mentore);
+       }
+
+       profiloStaffRepository.saveAll(mentoriDaAggiungere.values());
+
+         return new EsitoAggiuntaMentori(
+            false,
+            List.of(),
+            List.of(),
+            List.copyOf(mentoriDaAggiungere.keySet()));
+        }
+
+    @Transactional(readOnly = true)
+    public List<Giudice> trovaGiudiciDisponibili(
+        String idHackathon, String emailOrganizzatore) {
+
+    Hackathon hackathon = hackathonRepository
+            .findById(idHackathon)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                                  "Hackathon non trovato."));
+
+        if (hackathon.getOrganizzatore() == null||
+            !hackathon.getOrganizzatore()
+                      .getEmail()
+                      .equalsIgnoreCase(emailOrganizzatore)) {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                " Solo l'organizzatore dell'hackathon può vedere i giudici disponibili.");
+        }
+
+        List<String> giudiciAssegnatiAltrove = hackathonRepository.findAll().stream()
+            .filter(altro -> !altro.getId().equals(hackathon.getId()))
+            .map(Hackathon::getGiudice)
+            .filter(giudice -> giudice != null)
+            .map(Giudice::getId)
+            .toList();
+
+        return profiloStaffRepository.findAll().stream()
+            .filter(Giudice.class::isInstance)
+            .map(Giudice.class::cast)
+            .filter(giudice -> !giudiciAssegnatiAltrove.contains(giudice.getId()))
+            .toList();
+        }
+
+    @Transactional
+    public Hackathon assegnaGiudice(
+        String idHackathon, String emailOrganizzatore, String giudiceId) {
+
+    Hackathon hackathon = hackathonRepository.findById(idHackathon)
+            .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "Hackathon non trovato."));
+
+    if (hackathon.getOrganizzatore() == null
+            || !hackathon.getOrganizzatore().getEmail()
+                    .equalsIgnoreCase(emailOrganizzatore)) {
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "Solo l'organizzatore di questo hackathon può assegnare il giudice.");
+    }
+
+    ProfiloStaff profilo = profiloStaffRepository.findById(giudiceId)
+            .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "Giudice non trovato."));
+
+    if (!(profilo instanceof Giudice giudice)) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Il profilo selezionato non è un giudice.");
+    }
+
+    boolean assegnatoAdAltroHackathon = hackathonRepository.findAll().stream()
+            .filter(altro -> !altro.getId().equals(hackathon.getId()))
+            .map(Hackathon::getGiudice)
+            .filter(giudiceAssegnato -> giudiceAssegnato != null)
+            .anyMatch(giudiceAssegnato ->
+                    giudiceAssegnato.getId().equals(giudice.getId()));
+
+    if (assegnatoAdAltroHackathon) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Il giudice è già assegnato a un altro hackathon.");
+    }
+
+    hackathon.assegnaGiudice(giudice);
+    return hackathonRepository.save(hackathon);
+    }
+
+    @Transactional
     public Hackathon avviaHackathon(String idHackathon, String emailOrganizzatore) {
         Hackathon hackathon = hackathonRepository.findById(idHackathon)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -150,4 +317,11 @@ public class HackathonService {
     public List<Hackathon> trovaTutti() {
         return hackathonRepository.findAll();
     }
+
+    public record EsitoAggiuntaMentori(
+        boolean confermaNecessaria,
+        List<String> emailGiaAssegnate,
+        List<String> emailDaAggiungere,
+        List<String> emailAggiunte) {
+   }
 }

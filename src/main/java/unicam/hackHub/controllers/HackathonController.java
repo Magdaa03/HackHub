@@ -1,5 +1,9 @@
 package unicam.hackHub.controllers;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import java.util.Date;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -15,6 +19,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import unicam.hackHub.entities.hackathon.Hackathon;
 import unicam.hackHub.services.HackathonService;
+
 
 @RestController
 @RequestMapping("/api/hackathon")
@@ -38,6 +43,30 @@ public class HackathonController {
         return HackathonResponse.from(hackathonService.trovaPerId(hackathonId));
     }
 
+    @GetMapping("/{hackathonId}/giudici-disponibili")
+    public List<GiudiceResponse> visualizzaGiudiciDisponibili(
+        @PathVariable String hackathonId,
+        @AuthenticationPrincipal UserDetails utenteAutenticato) {
+    return hackathonService
+            .trovaGiudiciDisponibili(hackathonId, utenteAutenticato.getUsername())
+            .stream()
+            .map(giudice -> new GiudiceResponse(
+                    giudice.getId(), giudice.getNome(), giudice.getEmail()))
+            .toList();
+    }
+
+    @PutMapping("/{hackathonId}/giudice")
+    public HackathonResponse assegnaGiudice(
+        @PathVariable String hackathonId,
+        @Valid @RequestBody AssegnaGiudiceRequest request,
+        @AuthenticationPrincipal UserDetails utenteAutenticato) {
+    return HackathonResponse.from(
+            hackathonService.assegnaGiudice(
+                    hackathonId,
+                    utenteAutenticato.getUsername(),
+                    request.giudiceId()));
+    }
+    
     public record HackathonResponse(
             String id,
             String nome,
@@ -86,6 +115,24 @@ public class HackathonController {
         return HackathonResponse.from(hackathon);
     }
 
+    @PostMapping("/{hackathonId}/mentori")
+    public AggiungiMentoriResponse aggiungiMentori(
+        @PathVariable String hackathonId,
+        @Valid @RequestBody AggiungiMentoriRequest request,
+        @AuthenticationPrincipal UserDetails utenteAutenticato) {
+
+    var esito = hackathonService.aggiungiMentori(
+            hackathonId,
+            utenteAutenticato.getUsername(),
+            request.emailMentori());
+
+    return new AggiungiMentoriResponse(
+            esito.confermaNecessaria(),
+            esito.emailGiaAssegnate(),
+            esito.emailDaAggiungere(),
+            esito.emailAggiunte());
+    }
+
     @PutMapping("/{hackathonId}/avvio")
     public HackathonResponse avviaHackathon(
             @PathVariable String hackathonId,
@@ -93,6 +140,21 @@ public class HackathonController {
         return HackathonResponse.from(
                 hackathonService.avviaHackathon(hackathonId, utenteAutenticato.getUsername()));
     }
+
+    public record AggiungiMentoriRequest(
+        @NotEmpty List<@NotBlank @Email String> emailMentori) {
+    }
+
+    public record AggiungiMentoriResponse(
+        boolean confermaNecessaria,
+        List<String> emailGiaAssegnate,
+        List<String> emailDaAggiungere,
+        List<String> emailAggiunte) {
+    }
+
+    public record AssegnaGiudiceRequest(@NotBlank String giudiceId) { }
+
+    public record GiudiceResponse(String id, String nome, String email) { }
 
     public record CreaHackathonRequest(
             String giudiceId,

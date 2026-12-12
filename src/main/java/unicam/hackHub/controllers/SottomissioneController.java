@@ -2,7 +2,9 @@ package unicam.hackHub.controllers;
 
 import java.util.Date;
 import org.springframework.http.HttpStatus;
-
+import java.util.List;
+import org.springframework.web.bind.annotation.GetMapping;
+import unicam.hackHub.entities.hackathon.Hackathon;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,6 +25,28 @@ public class SottomissioneController {
 
     public SottomissioneController(SottomissioneService sottomissioneService) {
         this.sottomissioneService = sottomissioneService;
+    }
+
+    @GetMapping("/hackathon/assegnati")
+    public List<HackathonAssegnatoResponse> visualizzaHackathonAssegnati(
+           @AuthenticationPrincipal UserDetails utenteAutenticato) {
+        return sottomissioneService
+               .trovaHackathonAssegnati(utenteAutenticato.getUsername())
+               .stream()
+               .map(HackathonAssegnatoResponse::from)
+               .toList();
+    }
+
+    @GetMapping("/hackathon/{idHackathon}/sottomissioni")
+    public List<SottomissioneResponse> visualizzaSottomissioni(
+            @PathVariable String idHackathon,
+            @AuthenticationPrincipal UserDetails utenteAutenticato) {
+        return sottomissioneService
+                .visualizzaSottomissioni(
+                        idHackathon, utenteAutenticato.getUsername())
+                .stream()
+                .map(SottomissioneResponse::from)
+                .toList();
     }
 
     @PostMapping("/hackathon/{idHackathon}/teams/{idTeam}/sottomissioni")
@@ -55,6 +79,14 @@ public class SottomissioneController {
     }
 
     public record SottomissioneRequest(String descrizione) { }
+
+    public record HackathonAssegnatoResponse(String id, String nome) {
+
+    private static HackathonAssegnatoResponse from(Hackathon hackathon) {
+        return new HackathonAssegnatoResponse(
+            hackathon.getId(), hackathon.getNome());
+        }
+    }
 
     public record SottomissioneResponse(
             String id,

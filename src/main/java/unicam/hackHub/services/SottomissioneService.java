@@ -15,6 +15,7 @@ import unicam.hackHub.repositories.IscrizioneRepository;
 import unicam.hackHub.repositories.SottomissioneRepository;
 import unicam.hackHub.repositories.TeamRepository;
 import unicam.hackHub.repositories.UtenteRepository;
+import java.util.List;
 
 @Service
 public class SottomissioneService {
@@ -37,6 +38,28 @@ public class SottomissioneService {
         this.teamRepository = teamRepository;
         this.utenteRepository = utenteRepository;
     }
+    
+    @Transactional(readOnly = true)
+    public List<Hackathon> trovaHackathonAssegnati(String emailStaff) {
+        return hackathonRepository.findAll().stream()
+                .filter(hackathon -> staffAssegnato(hackathon, emailStaff))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Sottomissione> visualizzaSottomissioni(
+            String idHackathon, String emailStaff) {
+        Hackathon hackathon = hackathonRepository.findById(idHackathon)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                                       "Hackathon non trovato."));
+
+        if (!staffAssegnato(hackathon, emailStaff)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                      "Può visualizzare le sottomissioni solo lo staff assegnato all'hackathon.");
+        }
+
+        return sottomissioneRepository.findByHackathonId(idHackathon);
+    }
 
     @Transactional
     public Sottomissione inviaSottomissione(
@@ -51,23 +74,21 @@ public class SottomissioneService {
 
         verificaMembro(team, emailUtente);
 
-        if (!iscrizioneRepository.existsByTeamIdAndHackathonId(idTeam, idHackathon)) {
+        if (!iscrizioneRepository.existsByTeamIdAndHackathonId(idTeam, idHackathon)) 
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Il team non è iscritto a questo hackathon.");
-        }
+        
 
-        if (!hackathon.getStato().consenteInvioSottomissione()) {
+        if (!hackathon.getStato().consenteInvioSottomissione()) 
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "L'hackathon non consente l'invio delle sottomissioni.");
-        }
-
+        
         verificaScadenza(hackathon);
 
-        if (sottomissioneRepository.existsByTeamIdAndHackathonId(idTeam, idHackathon)) {
+        if (sottomissioneRepository.existsByTeamIdAndHackathonId(idTeam, idHackathon)) 
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Il team ha già inviato una sottomissione.");
-        }
-
+        
         verificaDescrizione(descrizione);
         return sottomissioneRepository.save(new Sottomissione(descrizione, team, hackathon));
     }
@@ -124,4 +145,23 @@ public class SottomissioneService {
                     HttpStatus.BAD_REQUEST, "La descrizione della sottomissione è obbligatoria.");
         }
     }
+
+    private boolean staffAssegnato(Hackathon hackathon, String emailStaff) {
+
+        boolean organizzatoreAssegnato = hackathon.getOrganizzatore() != null &&
+                                         hackathon.getOrganizzatore().getEmail()
+                                                  .equalsIgnoreCase(emailStaff);
+
+        boolean giudiceAssegnato = hackathon.getGiudice() != null &&
+                                   hackathon.getGiudice().getEmail()
+                                            .equalsIgnoreCase(emailStaff);
+
+        boolean mentoreAssegnato = hackathon
+                                   .getMentori()
+                                   .stream()
+                                   .anyMatch(mentore -> mentore.getEmail().equalsIgnoreCase(emailStaff));
+
+        return organizzatoreAssegnato || giudiceAssegnato || mentoreAssegnato;
+    }
+
 }

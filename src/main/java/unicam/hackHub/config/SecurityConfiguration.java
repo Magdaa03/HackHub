@@ -41,10 +41,24 @@ public class SecurityConfiguration {
                         .access((authentication, context) ->
                                 new AuthorizationDecision(
                                         isOrganizzatore(authentication.get(), profiloStaffRepository)))
+                        .requestMatchers(HttpMethod.POST, "/api/hackathon/*/mentori")
+                        .access((authentication, context) ->
+                               new AuthorizationDecision(
+                                       isOrganizzatore(authentication.get(), profiloStaffRepository)))                
                         .requestMatchers(HttpMethod.PUT, "/api/hackathon/*/avvio")
                         .access((authentication, context) ->
                                 new AuthorizationDecision(
                                         isOrganizzatore(authentication.get(), profiloStaffRepository)))
+                        .requestMatchers(HttpMethod.GET, "/api/hackathon/*/giudici-disponibili")
+                        .access((authentication, context) ->
+                                new AuthorizationDecision(
+                                        isOrganizzatore(authentication.get(), profiloStaffRepository)))
+                        .requestMatchers(HttpMethod.PUT, "/api/hackathon/*/giudice")
+                        .access((authentication, context) ->
+                                new AuthorizationDecision(
+                                        isOrganizzatore(authentication.get(), profiloStaffRepository)))   
+                        .requestMatchers(HttpMethod.GET, "/api/hackathon/assegnati", "/api/hackathon/*/sottomissioni")
+                        .authenticated()          
                         .requestMatchers(HttpMethod.GET, "/api/hackathon", "/api/hackathon/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions
