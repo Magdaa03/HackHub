@@ -1,5 +1,6 @@
 package unicam.hackHub.repositories;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 import unicam.hackHub.entities.hackathon.Hackathon;
@@ -11,4 +12,6 @@ public interface HackathonRepository {
     Optional<Hackathon> findById(String id);
 
     List<Hackathon> findAll();
+
+    List<Hackathon> trovaHackathonConDataInizio(Date dataOdierna);
 }

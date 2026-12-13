@@ -25,6 +25,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Transient;
 import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Date;
 import java.util.Objects;
 import java.util.UUID;
@@ -125,6 +127,12 @@ public class Hackathon {
     public String getNome() { return nome; }
     public String getRegolamento() { return regolamento; }
     public Date getScadenzaIscrizioni() { return copia(scadenzaIscrizioni); }
+
+    public boolean raggiungeScadenzaIscrizione() {
+        Date oggi = Date.from(LocalDate.now()
+                .atStartOfDay(ZoneId.systemDefault()).toInstant());
+        return scadenzaIscrizioni.before(oggi);
+    }
     public Date getDataInizio() { return copia(dataInizio); }
     public Date getDataFine() { return copia(dataFine); }
     public String getLuogo() { return luogo; }

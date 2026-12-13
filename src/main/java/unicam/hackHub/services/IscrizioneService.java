@@ -1,8 +1,5 @@
 package unicam.hackHub.services;
 
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.util.Date;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,9 +60,7 @@ public class IscrizioneService {
                     HttpStatus.CONFLICT, "Le iscrizioni all'hackathon sono chiuse.");
         }
 
-        Date oggi = Date.from(LocalDate.now()
-                .atStartOfDay(ZoneId.systemDefault()).toInstant());
-        if (hackathon.getScadenzaIscrizioni().before(oggi)) {
+        if (hackathon.raggiungeScadenzaIscrizione()) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "La scadenza delle iscrizioni è passata.");
         }
