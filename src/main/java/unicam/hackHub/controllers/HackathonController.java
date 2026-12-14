@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import unicam.hackHub.entities.hackathon.Hackathon;
+import unicam.hackHub.entities.hackathon.Iscrizione;
+import unicam.hackHub.entities.hackathon.Segnalazione;
 import unicam.hackHub.services.HackathonService;
 
 
@@ -66,6 +68,38 @@ public class HackathonController {
                         hackathonId,
                         request.teamId(),
                         utenteAutenticato.getUsername()));
+    }
+
+    @PutMapping("/{hackathonId}/teams/{teamId}/squalifica")
+    public SqualificaTeamResponse squalificaTeam(
+            @PathVariable String hackathonId,
+            @PathVariable String teamId,
+            @Valid @RequestBody SqualificaTeamRequest request,
+            @AuthenticationPrincipal UserDetails utenteAutenticato) {
+        Iscrizione iscrizione = hackathonService.squalificaTeam(
+                hackathonId, teamId, request.motivo(), utenteAutenticato.getUsername());
+        return new SqualificaTeamResponse(
+                iscrizione.getId(),
+                iscrizione.getTeam().getId(),
+                iscrizione.getStato().name(),
+                iscrizione.getMotivazioneSqualifica());
+    }
+
+    @PostMapping("/{hackathonId}/teams/{teamId}/segnalazioni")
+    @ResponseStatus(HttpStatus.CREATED)
+    public SegnalazioneResponse segnalaTeam(
+            @PathVariable String hackathonId,
+            @PathVariable String teamId,
+            @Valid @RequestBody SegnalaTeamRequest request,
+            @AuthenticationPrincipal UserDetails utenteAutenticato) {
+        Segnalazione segnalazione = hackathonService.segnalaTeam(
+                hackathonId, teamId, request.motivo(), utenteAutenticato.getUsername());
+        return new SegnalazioneResponse(
+                segnalazione.getId(),
+                segnalazione.getData(),
+                segnalazione.getDescrizione(),
+                segnalazione.getIscrizione().getTeam().getId(),
+                segnalazione.getMentore().getId());
     }
 
     @GetMapping("/{hackathonId}/giudici-disponibili")
@@ -183,6 +217,16 @@ public class HackathonController {
     public record AssegnaGiudiceRequest(@NotBlank String giudiceId) { }
 
     public record ProclamaVincitoreRequest(@NotBlank String teamId) { }
+
+    public record SqualificaTeamRequest(@NotBlank String motivo) { }
+
+    public record SegnalaTeamRequest(@NotBlank String motivo) { }
+
+    public record SqualificaTeamResponse(
+            String iscrizioneId, String teamId, String stato, String motivazione) { }
+
+    public record SegnalazioneResponse(
+            String id, Date data, String descrizione, String teamId, String mentoreId) { }
 
     public record TeamPartecipanteResponse(String id, String nome) { }
 

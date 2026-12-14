@@ -17,6 +17,7 @@ public class HackathonScheduler {
     public void controllaScadenze() {
         Date dataOdierna = new Date();
         lifecycleService.gestisciFineHackathon(dataOdierna);
+        lifecycleService.gestisciScadenzaIscrizioni(dataOdierna);
         lifecycleService.gestisciInizioHackathon(dataOdierna);
     }
 }

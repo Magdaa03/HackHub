@@ -8,7 +8,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import unicam.hackHub.entities.hackathon.Hackathon;
 import unicam.hackHub.entities.hackathon.Iscrizione;
+import unicam.hackHub.entities.hackathon.Segnalazione;
 import unicam.hackHub.entities.hackathon.Sottomissione;
+import unicam.hackHub.entities.hackathon.StatoPartecipazione;
 import unicam.hackHub.entities.team.Team;
 import unicam.hackHub.repositories.IscrizioneRepository;
 import unicam.hackHub.repositories.SottomissioneRepository;
@@ -24,6 +26,7 @@ import unicam.hackHub.entities.staff.Giudice;
 import unicam.hackHub.entities.staff.Mentore;
 import unicam.hackHub.entities.staff.Organizzatore;
 import unicam.hackHub.repositories.ProfiloStaffRepository;
+import unicam.hackHub.repositories.SegnalazioneRepository;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -39,18 +42,21 @@ public class HackathonService {
     private final IscrizioneRepository iscrizioneRepository;
     private final SottomissioneRepository sottomissioneRepository;
     private final ValutazioneRepository valutazioneRepository;
+    private final SegnalazioneRepository segnalazioneRepository;
 
     public HackathonService(
             HackathonRepository hackathonRepository,
             ProfiloStaffRepository profiloStaffRepository,
             IscrizioneRepository iscrizioneRepository,
             SottomissioneRepository sottomissioneRepository,
-            ValutazioneRepository valutazioneRepository) {
+            ValutazioneRepository valutazioneRepository,
+            SegnalazioneRepository segnalazioneRepository) {
         this.hackathonRepository = hackathonRepository;
         this.profiloStaffRepository = profiloStaffRepository;
         this.iscrizioneRepository = iscrizioneRepository;
         this.sottomissioneRepository = sottomissioneRepository;
         this.valutazioneRepository = valutazioneRepository;
+        this.segnalazioneRepository = segnalazioneRepository;
     }
 
     @Transactional
@@ -328,11 +334,83 @@ public class HackathonService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Hackathon non trovato."));
 
-        verificaOrganizzatore(hackathon, emailOrganizzatore);
+        boolean organizzatore = hackathon.getOrganizzatore() != null
+                && hackathon.getOrganizzatore().getEmail()
+                        .equalsIgnoreCase(emailOrganizzatore);
+        boolean mentoreAssegnato = hackathon.getMentori().stream()
+                .anyMatch(mentore -> mentore.getEmail().equalsIgnoreCase(emailOrganizzatore));
+
+        if (!organizzatore && !mentoreAssegnato) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Solo l'organizzatore o un mentore assegnato può visualizzare i team.");
+        }
 
         return iscrizioneRepository.findByHackathonId(idHackathon).stream()
+                .filter(iscrizione -> iscrizione.getStato() == StatoPartecipazione.ATTIVA)
                 .map(Iscrizione::getTeam)
                 .toList();
+    }
+
+    @Transactional
+    public Iscrizione squalificaTeam(
+            String idHackathon, String idTeam, String motivo, String emailOrganizzatore) {
+        Hackathon hackathon = hackathonRepository.findById(idHackathon)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Hackathon non trovato."));
+
+        verificaOrganizzatore(hackathon, emailOrganizzatore);
+
+        Iscrizione iscrizione = iscrizioneRepository.findByHackathonId(idHackathon).stream()
+                .filter(elemento -> elemento.getTeam().getId().equals(idTeam))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Il team non è iscritto a questo hackathon."));
+
+        try {
+            iscrizione.squalifica(motivo);
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        } catch (IllegalStateException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage());
+        }
+
+        return iscrizioneRepository.save(iscrizione);
+    }
+
+    @Transactional
+    public Segnalazione segnalaTeam(
+            String idHackathon, String idTeam, String motivo, String emailMentore) {
+        Hackathon hackathon = hackathonRepository.findById(idHackathon)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Hackathon non trovato."));
+
+        ProfiloStaff profilo = profiloStaffRepository.findByUtente_EmailIgnoreCase(emailMentore)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Profilo mentore non trovato."));
+
+        if (!(profilo instanceof Mentore mentore)
+                || mentore.getHackathon() == null
+                || !mentore.getHackathon().getId().equals(idHackathon)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Solo un mentore assegnato all'hackathon può segnalare un team.");
+        }
+
+        Iscrizione iscrizione = iscrizioneRepository.findByHackathonId(idHackathon).stream()
+                .filter(elemento -> elemento.getTeam().getId().equals(idTeam))
+                .filter(elemento -> elemento.getStato() == StatoPartecipazione.ATTIVA)
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Il team non risulta attivo in questo hackathon."));
+
+        try {
+            return segnalazioneRepository.save(
+                    new Segnalazione(iscrizione, mentore, motivo));
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
     }
 
     @Transactional
@@ -363,6 +441,7 @@ public class HackathonService {
         }
 
         Team teamVincitore = iscrizioneRepository.findByHackathonId(idHackathon).stream()
+                .filter(iscrizione -> iscrizione.getStato() == StatoPartecipazione.ATTIVA)
                 .map(Iscrizione::getTeam)
                 .filter(team -> team.getId().equals(teamId))
                 .findFirst()

@@ -32,6 +32,17 @@ public class HackathonLifecycleService {
     }
 
     @Transactional
+    public void gestisciScadenzaIscrizioni(Date dataOdierna) {
+        for (Hackathon hackathon :
+                hackathonRepository.trovaHackathonConScadenza(dataOdierna)) {
+            if (hackathon.getStato().getTipo() == StatoHackathon.IN_ISCRIZIONE) {
+                hackathon.cambiaStato(new StatoInCorso());
+                hackathonRepository.save(hackathon);
+            }
+        }
+    }
+
+    @Transactional
     public boolean gestisciFineHackathon(Date dataOdierna) {
         LocalDate oggi = dataOdierna.toInstant()
                 .atZone(ZoneId.systemDefault()).toLocalDate();

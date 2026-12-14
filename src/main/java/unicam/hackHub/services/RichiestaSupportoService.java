@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import unicam.hackHub.entities.hackathon.Hackathon;
 import unicam.hackHub.entities.hackathon.RichiestaSupporto;
+import unicam.hackHub.entities.hackathon.StatoPartecipazione;
 import unicam.hackHub.entities.staff.Mentore;
 import unicam.hackHub.entities.staff.ProfiloStaff;
 import unicam.hackHub.entities.team.Team;
@@ -65,9 +66,9 @@ public class RichiestaSupportoService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Hackathon non trovato."));
 
-        if (!iscrizioneRepository.existsByTeamIdAndHackathonId(teamId, hackathonId)) {
+        if (!iscrizioneAttiva(teamId, hackathonId)) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Il team non è iscritto a questo hackathon.");
+                    HttpStatus.CONFLICT, "Il team non ha un'iscrizione attiva a questo hackathon.");
         }
 
         verificaMembroTeam(team);
@@ -159,6 +160,13 @@ public class RichiestaSupportoService {
         } catch (IllegalStateException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
         }
+    }
+
+    private boolean iscrizioneAttiva(String teamId, String hackathonId) {
+        return iscrizioneRepository.findByHackathonId(hackathonId).stream()
+                .filter(iscrizione -> iscrizione.getTeam().getId().equals(teamId))
+                .anyMatch(iscrizione ->
+                        iscrizione.getStato() == StatoPartecipazione.ATTIVA);
     }
 
     private void verificaMembroTeam(Team team) {

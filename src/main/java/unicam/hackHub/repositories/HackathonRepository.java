@@ -14,4 +14,6 @@ public interface HackathonRepository {
     List<Hackathon> findAll();
 
     List<Hackathon> trovaHackathonConDataInizio(Date dataOdierna);
+
+    List<Hackathon> trovaHackathonConScadenza(Date dataOdierna);
 }

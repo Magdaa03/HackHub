@@ -17,4 +17,9 @@ public interface JpaHackathonRepository
     @Query("select h from Hackathon h where h.dataInizio <= :dataOdierna")
     List<Hackathon> trovaHackathonConDataInizio(
             @Param("dataOdierna") Date dataOdierna);
+
+    @Override
+    @Query("select h from Hackathon h where h.scadenzaIscrizioni < :dataOdierna")
+    List<Hackathon> trovaHackathonConScadenza(
+            @Param("dataOdierna") Date dataOdierna);
 }

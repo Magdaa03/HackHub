@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import unicam.hackHub.entities.hackathon.Hackathon;
 import unicam.hackHub.entities.hackathon.Sottomissione;
+import unicam.hackHub.entities.hackathon.StatoPartecipazione;
 import unicam.hackHub.entities.team.Team;
 import unicam.hackHub.entities.utente.Utente;
 import unicam.hackHub.repositories.HackathonRepository;
@@ -74,9 +75,9 @@ public class SottomissioneService {
 
         verificaMembro(team, emailUtente);
 
-        if (!iscrizioneRepository.existsByTeamIdAndHackathonId(idTeam, idHackathon)) 
+        if (!iscrizioneAttiva(idTeam, idHackathon))
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Il team non è iscritto a questo hackathon.");
+                    HttpStatus.CONFLICT, "Il team non ha un'iscrizione attiva a questo hackathon.");
         
 
         if (!hackathon.getStato().consenteInvioSottomissione()) 
@@ -103,6 +104,12 @@ public class SottomissioneService {
         verificaMembro(sottomissione.getTeam(), emailUtente);
 
         Hackathon hackathon = sottomissione.getHackathon();
+        if (!iscrizioneAttiva(
+                sottomissione.getTeam().getId(), hackathon.getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Il team non ha un'iscrizione attiva a questo hackathon.");
+        }
+
         if (!hackathon.getStato().consenteAggiornamentoSottomissione()) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "L'hackathon non consente modifiche alla sottomissione.");
@@ -144,6 +151,13 @@ public class SottomissioneService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "La descrizione della sottomissione è obbligatoria.");
         }
+    }
+
+    private boolean iscrizioneAttiva(String idTeam, String idHackathon) {
+        return iscrizioneRepository.findByHackathonId(idHackathon).stream()
+                .filter(iscrizione -> iscrizione.getTeam().getId().equals(idTeam))
+                .anyMatch(iscrizione ->
+                        iscrizione.getStato() == StatoPartecipazione.ATTIVA);
     }
 
     private boolean staffAssegnato(Hackathon hackathon, String emailStaff) {
