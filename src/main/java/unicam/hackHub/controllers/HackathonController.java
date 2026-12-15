@@ -20,6 +20,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import unicam.hackHub.entities.hackathon.Hackathon;
 import unicam.hackHub.entities.hackathon.Iscrizione;
 import unicam.hackHub.entities.hackathon.Segnalazione;
+import unicam.hackHub.services.EsitoPagamento;
 import unicam.hackHub.services.HackathonService;
 
 
@@ -100,6 +101,14 @@ public class HackathonController {
                 segnalazione.getDescrizione(),
                 segnalazione.getIscrizione().getTeam().getId(),
                 segnalazione.getMentore().getId());
+    }
+
+    @PostMapping("/{hackathonId}/premio")
+    public EsitoPagamento erogaPremio(
+            @PathVariable String hackathonId,
+            @AuthenticationPrincipal UserDetails utenteAutenticato) {
+        return hackathonService.erogaPremio(
+                hackathonId, utenteAutenticato.getUsername());
     }
 
     @GetMapping("/{hackathonId}/giudici-disponibili")

@@ -43,6 +43,7 @@ public class HackathonService {
     private final SottomissioneRepository sottomissioneRepository;
     private final ValutazioneRepository valutazioneRepository;
     private final SegnalazioneRepository segnalazioneRepository;
+    private final ISistemaPagamento sistemaPagamento;
 
     public HackathonService(
             HackathonRepository hackathonRepository,
@@ -50,13 +51,15 @@ public class HackathonService {
             IscrizioneRepository iscrizioneRepository,
             SottomissioneRepository sottomissioneRepository,
             ValutazioneRepository valutazioneRepository,
-            SegnalazioneRepository segnalazioneRepository) {
+            SegnalazioneRepository segnalazioneRepository,
+            ISistemaPagamento sistemaPagamento) {
         this.hackathonRepository = hackathonRepository;
         this.profiloStaffRepository = profiloStaffRepository;
         this.iscrizioneRepository = iscrizioneRepository;
         this.sottomissioneRepository = sottomissioneRepository;
         this.valutazioneRepository = valutazioneRepository;
         this.segnalazioneRepository = segnalazioneRepository;
+        this.sistemaPagamento = sistemaPagamento;
     }
 
     @Transactional
@@ -411,6 +414,24 @@ public class HackathonService {
         } catch (IllegalArgumentException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage());
         }
+    }
+
+    @Transactional(readOnly = true)
+    public EsitoPagamento erogaPremio(
+            String idHackathon, String emailOrganizzatore) {
+        Hackathon hackathon = hackathonRepository.findById(idHackathon)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Hackathon non trovato."));
+
+        verificaOrganizzatore(hackathon, emailOrganizzatore);
+
+        if (hackathon.getTeamVincitore() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Prima deve essere proclamato il team vincitore.");
+        }
+
+        return sistemaPagamento.erogaPremio(
+                hackathon.getTeamVincitore().getId(), hackathon.getPremio());
     }
 
     @Transactional
