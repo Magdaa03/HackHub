@@ -75,6 +75,7 @@ public class SecurityConfiguration {
                                         isOrganizzatore(authentication.get(), profiloStaffRepository)))
                         .requestMatchers(HttpMethod.GET, "/api/hackathon/assegnati", "/api/hackathon/*/sottomissioni")
                         .authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/hackathon/*/segnalazioni").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/hackathon", "/api/hackathon/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions

@@ -59,4 +59,32 @@ public class ValutazioneService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage());
         }
     }
+
+    @Transactional
+    public Valutazione modificaValutazione(
+            String sottomissioneId, String emailGiudice,
+            double punteggio, String giudizio) {
+        Sottomissione sottomissione = sottomissioneRepository.findById(sottomissioneId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Sottomissione non trovata."));
+
+        Giudice giudiceAssegnato = sottomissione.getHackathon().getGiudice();
+        if (giudiceAssegnato == null
+                || !giudiceAssegnato.getEmail().equalsIgnoreCase(emailGiudice)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Solo il giudice assegnato all'hackathon può modificare la valutazione.");
+        }
+
+        Valutazione valutazione = valutazioneRepository.findBySottomissioneId(sottomissioneId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "La valutazione della sottomissione non esiste."));
+
+        try {
+            valutazione.modifica(punteggio, giudizio);
+            return valutazioneRepository.save(valutazione);
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
+    }
 }

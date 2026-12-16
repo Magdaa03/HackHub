@@ -1,12 +1,14 @@
 package unicam.hackHub.controllers;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import unicam.hackHub.entities.utente.Utente;
@@ -39,6 +41,14 @@ public class UtenteController {
         return creaRispostaAutenticata(utente);
     }
 
+    @PostMapping("/logout")
+    public LogoutResponse logout(
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        String token = authorization.substring("Bearer ".length());
+        utenteService.terminaAutenticazione(token);
+        return new LogoutResponse("Logout effettuato.");
+    }
+
     @GetMapping("/me")
     public ProfiloUtenteResponse utenteCorrente(@AuthenticationPrincipal UserDetails userDetails) {
         Utente utente = utenteService.trovaPerEmail(userDetails.getUsername());
@@ -60,4 +70,5 @@ public class UtenteController {
         }
     }
     public record ProfiloUtenteResponse(String id, String nome, String email) { }
+    public record LogoutResponse(String messaggio) { }
 }

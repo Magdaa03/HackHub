@@ -53,6 +53,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
             String token = header.substring(7);
+            if (!jwtTokenService.verificaAccessoAttivo(token)) {
+                SecurityContextHolder.clearContext();
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token revocato.");
+                return;
+            }
             String email = jwtTokenService.leggiEmail(token);
             UserDetails userDetails = userDetailsService.loadUserByUsername(email);
 

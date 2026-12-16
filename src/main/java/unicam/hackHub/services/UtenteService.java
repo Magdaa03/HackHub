@@ -15,10 +15,15 @@ public class UtenteService {
 
     private final UtenteRepository utenteRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtTokenService jwtTokenService;
 
-    public UtenteService(UtenteRepository utenteRepository, PasswordEncoder passwordEncoder) {
+    public UtenteService(
+            UtenteRepository utenteRepository,
+            PasswordEncoder passwordEncoder,
+            JwtTokenService jwtTokenService) {
         this.utenteRepository = utenteRepository;
         this.passwordEncoder = passwordEncoder;
+        this.jwtTokenService = jwtTokenService;
     }
 
     @Transactional
@@ -63,6 +68,11 @@ public class UtenteService {
     public Utente trovaPerEmail(String email) {
         return utenteRepository.findByEmail(email)
                 .orElseThrow(this::credenzialiNonValide);
+    }
+
+    @Transactional
+    public void terminaAutenticazione(String token) {
+        jwtTokenService.revocaToken(token);
     }
 
     private ResponseStatusException credenzialiNonValide() {
